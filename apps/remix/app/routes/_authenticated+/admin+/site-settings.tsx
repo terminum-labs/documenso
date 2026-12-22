@@ -108,7 +108,8 @@ export async function action({ request }: Route.ActionArgs) {
           'NEXT_PRIVATE_UPLOAD_AZURE_CONTAINER',
           'NEXT_PRIVATE_UPLOAD_AZURE_ENDPOINT',
         ];
-        const locationChanged = locationFields.some((field) => settings[field] !== previous[field]);
+        const activeStorage = readDeploymentSettings('storage');
+        const locationChanged = locationFields.some((field) => settings[field] !== activeStorage[field]);
         if (locationChanged && await tx.documentData.findFirst({
           where: {
             type: 'S3_PATH',
