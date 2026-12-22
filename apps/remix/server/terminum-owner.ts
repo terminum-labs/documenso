@@ -107,7 +107,11 @@ ownerSetup.get('/', (c) => c.html(`<!doctype html>
 ownerSetup.post('/', bodyLimit({ maxSize: 4096 }), async (c) => {
   const origin = parsePublicOrigin(c.req.header('Origin'));
   const fetchSite = c.req.header('Sec-Fetch-Site');
-  if (!origin || (fetchSite && fetchSite !== 'same-origin')) {
+  if (
+    !origin ||
+    (!origin.startsWith('https://') && new URL(origin).hostname !== 'localhost') ||
+    (fetchSite && fetchSite !== 'same-origin')
+  ) {
     return c.text('Invalid request origin', 403);
   }
 
