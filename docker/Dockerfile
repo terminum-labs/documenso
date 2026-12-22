@@ -97,6 +97,9 @@ RUN npx turbo run build --filter=@documenso/remix...
 ###########################
 FROM base AS runner
 
+ARG TARGET_TERMINUM=false
+ENV TARGET_TERMINUM=$TARGET_TERMINUM
+
 ENV HUSKY=0
 ENV DOCKER_OUTPUT=1
 
@@ -150,6 +153,9 @@ RUN npx prisma generate --schema ./packages/prisma/schema.prisma --generator cli
 # Get the start script from docker/
 COPY --chown=nodejs:nodejs ./docker/start.sh /app/apps/remix/start.sh
 COPY --chown=nodejs:nodejs ./docker/terminum-url.mjs /app/apps/remix/terminum-url.mjs
+COPY --chown=nodejs:nodejs ./docker/terminum-start.mjs /app/apps/remix/terminum-start.mjs
+COPY --chown=nodejs:nodejs ./packages/lib/universal/crypto.ts /app/apps/remix/deployment-crypto.mts
+COPY --chown=nodejs:nodejs ./packages/lib/universal/deployment-settings.ts /app/apps/remix/deployment-settings.mts
 
 WORKDIR /app/apps/remix
 

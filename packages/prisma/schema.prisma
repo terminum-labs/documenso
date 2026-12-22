@@ -1179,6 +1179,21 @@ model TemplateDirectLink {
   envelope Envelope @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
 }
 
+model DeploymentSettings {
+  id                 Int       @id
+  authSecret         String
+  encryptionKey      String
+  secondaryKey       String
+  signingCertificate String?
+  signingPassphrase  String?
+  publicOrigin       String?
+  smtpConfig         String?
+  storageConfig      String?
+  setupCodeHash      String?
+  setupCodeExpiresAt DateTime?
+  ownerClaimedAt     DateTime?
+}
+
 model SiteSettings {
   id                   String   @id
   enabled              Boolean  @default(false)
