@@ -1,5 +1,24 @@
 #!/bin/sh
 
+if [ "${TARGET_TERMINUM:-}" = "true" ]; then
+    set -eu
+    : "${DATABASE_URL:?Attach PostgreSQL}" "${NEXT_PUBLIC_WEBAPP_URL:?Set the public URL}"
+    : "${NEXTAUTH_SECRET:?Inject a durable generated auth secret}"
+    : "${NEXT_PRIVATE_ENCRYPTION_KEY:?Inject a durable generated key}"
+    : "${NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY:?Inject a durable generated key}"
+    : "${DOCUMENSO_OWNER_PASSWORD:?Inject a generated owner password}"
+    : "${NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS:?Inject the generated PKCS#12 certificate}"
+    NEXT_PRIVATE_DATABASE_URL="$(node terminum-url.mjs)"
+    export NEXT_PRIVATE_DATABASE_URL
+    export NEXT_PRIVATE_DIRECT_DATABASE_URL="$NEXT_PRIVATE_DATABASE_URL"
+    export PORT="${PORT:-8080}"
+    export NEXT_PRIVATE_INTERNAL_WEBAPP_URL="http://127.0.0.1:$PORT${NEXT_PUBLIC_BASE_PATH:-}"
+    export NEXT_PUBLIC_DISABLE_SIGNUP=true
+    export NEXT_PUBLIC_UPLOAD_TRANSPORT=database
+    npx prisma migrate deploy --schema ../../packages/prisma/schema.prisma
+    exec node build/server/main.js
+fi
+
 # 🚀 Starting Documenso...
 printf "🚀 Starting Documenso...\n\n"
 

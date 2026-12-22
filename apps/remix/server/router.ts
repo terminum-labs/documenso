@@ -32,6 +32,7 @@ import { type AppContext, appContext } from './context';
 import { csrfMiddleware } from './csrf-middleware';
 import { appMiddleware } from './middleware';
 import { securityHeadersMiddleware } from './security-headers';
+import { provisionTerminumOwner } from './terminum-owner';
 import { openApiTrpcServerHandler } from './trpc/hono-trpc-open-api';
 import { reactRouterTrpcServer } from './trpc/hono-trpc-remix';
 
@@ -171,7 +172,11 @@ void LicenseClient.start();
 
 // Start cron scheduler for background jobs (e.g. envelope expiration sweep).
 // No-op for Inngest provider which handles cron externally.
-jobsClient.startCron();
+if (env('TARGET_TERMINUM') === 'true') {
+  await provisionTerminumOwner();
+} else {
+  jobsClient.startCron();
+}
 
 void migrateDeletedAccountServiceAccount();
 void migrateLegacyServiceAccount();

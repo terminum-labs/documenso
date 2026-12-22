@@ -110,6 +110,7 @@ ENV NEXT_PRIVATE_TELEMETRY_HOST="$NEXT_PRIVATE_TELEMETRY_HOST"
 # Don't run production as root
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nodejs
+RUN mkdir -p /app && chown nodejs:nodejs /app
 
 USER nodejs
 
@@ -148,6 +149,7 @@ RUN npx prisma generate --schema ./packages/prisma/schema.prisma --generator cli
 
 # Get the start script from docker/
 COPY --chown=nodejs:nodejs ./docker/start.sh /app/apps/remix/start.sh
+COPY --chown=nodejs:nodejs ./docker/terminum-url.mjs /app/apps/remix/terminum-url.mjs
 
 WORKDIR /app/apps/remix
 

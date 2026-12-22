@@ -376,12 +376,24 @@ export class LocalJobProvider extends BaseJobProvider {
     }
 
     console.log('Submitting job to endpoint:', endpoint);
+    const response = fetch(endpoint, {
+      method: 'POST',
+      body: JSON.stringify(data),
+      headers,
+    });
+
+    if (process.env.TARGET_TERMINUM === 'true' && data.name === 'internal.seal-document') {
+      const result = await response;
+
+      if (!result.ok) {
+        throw new Error(`Sealing job returned HTTP ${result.status}`);
+      }
+
+      return;
+    }
+
     await Promise.race([
-      fetch(endpoint, {
-        method: 'POST',
-        body: JSON.stringify(data),
-        headers,
-      }).catch(() => null),
+      response.catch(() => null),
       new Promise((resolve) => {
         setTimeout(resolve, 150);
       }),

@@ -1,0 +1,8 @@
+# Terminum deployment
+
+This recipe adapts [upstream Documenso](https://github.com/documenso/documenso) v2.23.1; the upstream license and attribution still apply. Build `docker/Dockerfile` and set `TARGET_TERMINUM=true`. Inject the attached `DATABASE_URL` and public `NEXT_PUBLIC_WEBAPP_URL`, plus stable generated `NEXTAUTH_SECRET`, `NEXT_PRIVATE_ENCRYPTION_KEY`, `NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY` and `DOCUMENSO_OWNER_PASSWORD`. The owner signs in as `owner@example.invalid`; the platform must privately deliver credentials or broker login. Public signup is disabled in this mode.
+
+- No application volume: PostgreSQL stores uploaded PDFs. Generate a PKCS#12 signing identity once at provisioning and inject the base64 bytes as `NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS` with its passphrase in `NEXT_PRIVATE_SIGNING_PASSPHRASE`. Keep both in the deployment secret store across replacements. A self-signed certificate can seal documents but is not a trusted or qualified signing credential.
+- No SMTP is needed for owner login. Select **None** instead of **Email** when distributing a document, then copy the per-recipient links and share them privately. The recipe does not deliver invitation emails, verification, password resets, reminders, or signed PDFs by email without a configured provider.
+- In-process cron is disabled in Terminum mode. Sealing waits for its internal HTTP job during the initiating request; interrupted jobs, automatic sweeps, reminders, expiry processing and cleanup still lack a guaranteed trigger at zero instances.
+- The runner makes its work directory writable by the non-root user as in [Terminum PR #1](https://github.com/terminum-labs/documenso/pull/1).
