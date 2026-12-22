@@ -93,9 +93,32 @@ export async function action({ request }: Route.ActionArgs) {
           id: 1,
         },
       });
-      const settings = parseDeploymentSettings(group, form, readGroup(group, record[column]));
+      const previous = readGroup(group, record[column]);
+      const settings = parseDeploymentSettings(group, form, previous);
       if (!settings) {
         return false;
+      }
+
+      if (group === 'storage') {
+        const locationFields = [
+          'NEXT_PUBLIC_UPLOAD_TRANSPORT',
+          'NEXT_PRIVATE_UPLOAD_BUCKET',
+          'NEXT_PRIVATE_UPLOAD_ENDPOINT',
+          'NEXT_PRIVATE_UPLOAD_AZURE_ACCOUNT_NAME',
+          'NEXT_PRIVATE_UPLOAD_AZURE_CONTAINER',
+          'NEXT_PRIVATE_UPLOAD_AZURE_ENDPOINT',
+        ];
+        const locationChanged = locationFields.some((field) => settings[field] !== previous[field]);
+        if (locationChanged && await tx.documentData.findFirst({
+          where: {
+            type: 'S3_PATH',
+          },
+          select: {
+            id: true,
+          },
+        })) {
+          return false;
+        }
       }
 
       const ciphertext = symmetricEncrypt({ key, data: JSON.stringify(settings) });
@@ -189,7 +212,9 @@ export default function AdminSiteSettingsPage({ loaderData, actionData }: Route.
                   </Button>
                   {actionData?.group === group && (
                     <p role="status">
-                      {actionData.saved ? <Trans>Saved. Restart Documenso to apply.</Trans> : <Trans>Check the required settings for this provider.</Trans>}
+                      {actionData.saved ? <Trans>Saved. Restart Documenso to apply.</Trans> : group === 'storage'
+                        ? <Trans>Check the provider settings. The storage location cannot change while existing documents use object storage.</Trans>
+                        : <Trans>Check the required settings for this provider.</Trans>}
                     </p>
                   )}
                 </Form>
