@@ -1,4 +1,4 @@
-import { formatPath, NEXT_PUBLIC_WEBAPP_URL } from '@documenso/lib/constants/app';
+import { NEXT_PUBLIC_WEBAPP_URL } from '@documenso/lib/constants/app';
 import { DOCUMENSO_ENCRYPTION_SECONDARY_KEY } from '@documenso/lib/constants/crypto';
 import { getSiteSettings } from '@documenso/lib/server-only/site-settings/get-site-settings';
 import { SITE_SETTINGS_BANNER_ID } from '@documenso/lib/server-only/site-settings/schemas/banner';
@@ -142,7 +142,7 @@ export default function AdminSiteSettingsPage({ loaderData, actionData }: Route.
 
       <div className="mt-8 space-y-12">
         {deployment && (
-          <Form method="post" action={formatPath('/admin/site-settings')} className="space-y-2">
+          <Form method="post" className="space-y-2">
             <label htmlFor="deployment-origin">
               <Trans>Public origin</Trans>
             </label>
@@ -163,7 +163,7 @@ export default function AdminSiteSettingsPage({ loaderData, actionData }: Route.
                 <summary className="cursor-pointer font-medium">
                   {group === 'smtp' ? <Trans>Global email settings</Trans> : <Trans>Object storage settings</Trans>}
                 </summary>
-                <Form method="post" action={formatPath('/admin/site-settings')} className="mt-3 grid gap-3">
+                <Form method="post" className="mt-3 grid gap-3">
                   <input type="hidden" name="group" value={group} />
                   {deploymentFields[group].map(({ key, label, options, secret }) => (
                     <div key={key}>
