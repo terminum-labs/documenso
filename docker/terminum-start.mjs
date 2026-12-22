@@ -1,11 +1,19 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 
 import { symmetricDecrypt } from './deployment-crypto.mts';
 import { deploymentFields } from './deployment-settings.mts';
 
 const generateSecret = () => randomBytes(32).toString('hex');
+
+const defaultCertificatePath = '/opt/documenso/cert.p12';
+if (!process.env.NEXT_PRIVATE_SIGNING_LOCAL_FILE_PATH && existsSync(defaultCertificatePath)) {
+  process.env.NEXT_PRIVATE_SIGNING_LOCAL_FILE_PATH = defaultCertificatePath;
+}
+const suppliedCertificate =
+  process.env.NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS || process.env.NEXT_PRIVATE_SIGNING_LOCAL_FILE_PATH;
 
 const generateSigningIdentity = () => {
   const passphrase = generateSecret();
@@ -42,17 +50,15 @@ try {
       return { settings: await tx.deploymentSettings.update({ where: { id: 1 }, data: state }), code };
     }
 
-    const signing = process.env.NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS
-      ? { certificate: process.env.NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS, passphrase: process.env.NEXT_PRIVATE_SIGNING_PASSPHRASE }
-      : generateSigningIdentity();
+    const signing = suppliedCertificate ? null : generateSigningIdentity();
     const settings = await tx.deploymentSettings.create({
       data: {
         id: 1,
         authSecret: process.env.NEXTAUTH_SECRET || generateSecret(),
         encryptionKey: process.env.NEXT_PRIVATE_ENCRYPTION_KEY || generateSecret(),
         secondaryKey: process.env.NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY || generateSecret(),
-        signingCertificate: signing.certificate,
-        signingPassphrase: signing.passphrase,
+        signingCertificate: signing?.certificate,
+        signingPassphrase: signing?.passphrase,
         ...state,
       },
     });
@@ -65,8 +71,10 @@ try {
   process.env.NEXT_PUBLIC_WEBAPP_URL = settings.publicOrigin
     ? settings.publicOrigin + (process.env.NEXT_PUBLIC_BASE_PATH ?? '')
     : 'http://localhost:' + process.env.PORT;
-  process.env.NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS ||= settings.signingCertificate ?? '';
-  process.env.NEXT_PRIVATE_SIGNING_PASSPHRASE ||= settings.signingPassphrase ?? '';
+  if (!suppliedCertificate) {
+    process.env.NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS = settings.signingCertificate ?? '';
+    process.env.NEXT_PRIVATE_SIGNING_PASSPHRASE = settings.signingPassphrase ?? '';
+  }
 
   for (const [group, ciphertext] of [['smtp', settings.smtpConfig], ['storage', settings.storageConfig]]) {
     if (!ciphertext) {
