@@ -27,29 +27,27 @@ try {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(47050003)`;
     const existing = await tx.deploymentSettings.findUnique({ where: { id: 1 } });
     const hasAdmin = await tx.user.count({ where: { roles: { has: 'ADMIN' } } });
-    const code = existing?.ownerClaimedAt || hasAdmin ? null : randomBytes(24).toString('base64url');
-    const state = code ? {
-      setupCodeHash: createHash('sha256').update(code).digest('hex'),
-      setupCodeExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    } : {
-      ownerClaimedAt: existing?.ownerClaimedAt ?? new Date(),
-      setupCodeHash: null,
-      setupCodeExpiresAt: null,
+    const ownerClaimedAt = existing?.ownerClaimedAt ?? (hasAdmin ? new Date() : null);
+    const configuredUrl = process.env.NEXT_PUBLIC_WEBAPP_URL;
+    const publicOrigin = existing?.publicOrigin ?? (configuredUrl ? new URL(configuredUrl).origin : null);
+    const code = !ownerClaimedAt || !publicOrigin ? randomBytes(24).toString('base64url') : null;
+    const state = {
+      publicOrigin,
+      ownerClaimedAt,
+      setupCodeHash: code ? createHash('sha256').update(code).digest('hex') : null,
+      setupCodeExpiresAt: code ? new Date(Date.now() + 24 * 60 * 60 * 1000) : null,
     };
 
     if (existing) {
       return { settings: await tx.deploymentSettings.update({ where: { id: 1 }, data: state }), code };
     }
 
-    const origin = process.env.NEXT_PUBLIC_WEBAPP_URL;
-    const publicOrigin = origin ? new URL(origin).origin : null;
     const signing = process.env.NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS
       ? { certificate: process.env.NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS, passphrase: process.env.NEXT_PRIVATE_SIGNING_PASSPHRASE }
       : generateSigningIdentity();
     const settings = await tx.deploymentSettings.create({
       data: {
         id: 1,
-        publicOrigin,
         authSecret: process.env.NEXTAUTH_SECRET || generateSecret(),
         encryptionKey: process.env.NEXT_PRIVATE_ENCRYPTION_KEY || generateSecret(),
         secondaryKey: process.env.NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY || generateSecret(),
@@ -87,6 +85,9 @@ try {
 
   if (code) {
     process.env.DOCUMENSO_SETUP_PENDING = 'true';
+    if (settings.ownerClaimedAt) {
+      process.env.DOCUMENSO_ORIGIN_SETUP = 'true';
+    }
     console.log('Open /api/setup-owner to claim Documenso.');
     console.log(`Documenso setup code: ${code}`);
   }
