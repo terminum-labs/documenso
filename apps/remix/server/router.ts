@@ -32,6 +32,7 @@ import { type AppContext, appContext } from './context';
 import { csrfMiddleware } from './csrf-middleware';
 import { appMiddleware } from './middleware';
 import { securityHeadersMiddleware } from './security-headers';
+import { ensureOwnerOrganisation, ownerSetup } from './terminum-owner';
 import { openApiTrpcServerHandler } from './trpc/hono-trpc-open-api';
 import { reactRouterTrpcServer } from './trpc/hono-trpc-remix';
 
@@ -51,6 +52,16 @@ export interface HonoEnv {
 const basePath = (env('NEXT_PUBLIC_BASE_PATH') ?? '').replace(/\/$/, '');
 
 const app = new Hono<HonoEnv>().basePath(basePath || '/');
+
+if (env('TARGET_TERMINUM') === 'true') {
+  app.route('/api/setup-owner', ownerSetup);
+  app.use('*', async (c, next) => {
+    if (process.env.DOCUMENSO_SETUP_PENDING === 'true' && c.req.path !== `${basePath}/api/health`) {
+      return c.redirect(`${basePath}/api/setup-owner`, 303);
+    }
+    return next();
+  });
+}
 
 /**
  * Database-backed rate limiting for API routes.
@@ -171,7 +182,11 @@ void LicenseClient.start();
 
 // Start cron scheduler for background jobs (e.g. envelope expiration sweep).
 // No-op for Inngest provider which handles cron externally.
-jobsClient.startCron();
+if (env('TARGET_TERMINUM') === 'true') {
+  await ensureOwnerOrganisation();
+} else {
+  jobsClient.startCron();
+}
 
 void migrateDeletedAccountServiceAccount();
 void migrateLegacyServiceAccount();

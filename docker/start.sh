@@ -1,5 +1,19 @@
 #!/bin/sh
 
+if [ "${TARGET_TERMINUM:-}" = "true" ]; then
+    set -eu
+    : "${DATABASE_URL:?Attach PostgreSQL}"
+    NEXT_PRIVATE_DATABASE_URL="$(node terminum-url.mjs)"
+    export NEXT_PRIVATE_DATABASE_URL
+    export NEXT_PRIVATE_DIRECT_DATABASE_URL="$NEXT_PRIVATE_DATABASE_URL"
+    export PORT="${PORT:-8080}"
+    export NEXT_PRIVATE_INTERNAL_WEBAPP_URL="http://127.0.0.1:$PORT${NEXT_PUBLIC_BASE_PATH:-}"
+    export NEXT_PUBLIC_DISABLE_SIGNUP=true
+    export NEXT_PUBLIC_UPLOAD_TRANSPORT="${NEXT_PUBLIC_UPLOAD_TRANSPORT:-database}"
+    npx prisma migrate deploy --schema ../../packages/prisma/schema.prisma
+    exec node terminum-start.mjs
+fi
+
 # 🚀 Starting Documenso...
 printf "🚀 Starting Documenso...\n\n"
 

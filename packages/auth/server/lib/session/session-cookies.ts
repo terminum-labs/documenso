@@ -13,12 +13,12 @@ import { z } from 'zod';
 import { AUTH_EMBED_SESSION_LIFETIME, AUTH_SESSION_LIFETIME } from '../../config';
 import { generateSessionToken } from './session';
 
-const sessionCookieName = formatSecureCookieName('sessionId');
-const csrfCookieName = formatSecureCookieName('csrfToken');
+const sessionCookieName = () => formatSecureCookieName('sessionId');
+const csrfCookieName = () => formatSecureCookieName('csrfToken');
 
 // Both are `__Host-` prefixed: cannot be set by a subdomain and must not carry a `Domain` attribute.
-const embedSessionCookieName = formatHostCookieName('embedSessionId');
-const embedAuthFlowCookieName = formatHostCookieName('embed_auth_flow');
+const embedSessionCookieName = () => formatHostCookieName('embedSessionId');
+const embedAuthFlowCookieName = () => formatHostCookieName('embed_auth_flow');
 
 const embedAuthFlowCookieMaxAge = 60 * 10;
 
@@ -55,17 +55,27 @@ export const sessionCookieOptions = {
   httpOnly: true,
   path: '/',
   sameSite: 'lax', // Embeds use the partitioned embed cookie instead of relaxing this to 'none'.
-  secure: shouldUseSecureCookies(),
-  domain: getCookieDomain(),
+  get secure() {
+    return shouldUseSecureCookies();
+  },
+  get domain() {
+    return getCookieDomain();
+  },
 } as const;
 
 // Partitioned (CHIPS) so it can be set and read from inside a cross-site iframe.
 export const embedSessionCookieOptions = {
   httpOnly: true,
   path: '/',
-  sameSite: shouldUseSecureCookies() ? 'none' : 'lax',
-  secure: shouldUseSecureCookies(),
-  partitioned: shouldUseSecureCookies(),
+  get sameSite() {
+    return shouldUseSecureCookies() ? ('none' as const) : ('lax' as const);
+  },
+  get secure() {
+    return shouldUseSecureCookies();
+  },
+  get partitioned() {
+    return shouldUseSecureCookies();
+  },
 } as const;
 
 /**
@@ -75,13 +85,13 @@ export const embedSessionCookieOptions = {
  * @returns The session ID or null if no session cookie is found.
  */
 export const getSessionCookie = async (c: Context): Promise<string | null> => {
-  const sessionId = await getSignedCookie(c, getAuthSecret(), sessionCookieName);
+  const sessionId = await getSignedCookie(c, getAuthSecret(), sessionCookieName());
 
   if (sessionId) {
     return sessionId;
   }
 
-  const embedSessionId = await getSignedCookie(c, getAuthSecret(), embedSessionCookieName);
+  const embedSessionId = await getSignedCookie(c, getAuthSecret(), embedSessionCookieName());
 
   return embedSessionId || null;
 };
@@ -93,7 +103,7 @@ export const getSessionCookie = async (c: Context): Promise<string | null> => {
  * @param sessionToken - The session token to set.
  */
 export const setSessionCookie = async (c: Context, sessionToken: string) => {
-  await setSignedCookie(c, sessionCookieName, sessionToken, getAuthSecret(), {
+  await setSignedCookie(c, sessionCookieName(), sessionToken, getAuthSecret(), {
     ...sessionCookieOptions,
     expires: new Date(Date.now() + AUTH_SESSION_LIFETIME),
   }).catch((err) => {
@@ -110,11 +120,11 @@ export const setSessionCookie = async (c: Context, sessionToken: string) => {
  * @param sessionToken - The session token to set.
  */
 export const deleteSessionCookie = (c: Context) => {
-  deleteCookie(c, sessionCookieName, sessionCookieOptions);
+  deleteCookie(c, sessionCookieName(), sessionCookieOptions);
 };
 
 export const setEmbedSessionCookie = async (c: Context, sessionToken: string) => {
-  await setSignedCookie(c, embedSessionCookieName, sessionToken, getAuthSecret(), {
+  await setSignedCookie(c, embedSessionCookieName(), sessionToken, getAuthSecret(), {
     ...embedSessionCookieOptions,
     expires: new Date(Date.now() + AUTH_EMBED_SESSION_LIFETIME),
   }).catch((err) => {
@@ -125,7 +135,7 @@ export const setEmbedSessionCookie = async (c: Context, sessionToken: string) =>
 };
 
 export const deleteEmbedSessionCookie = (c: Context) => {
-  deleteCookie(c, embedSessionCookieName, embedSessionCookieOptions);
+  deleteCookie(c, embedSessionCookieName(), embedSessionCookieOptions);
 };
 
 // `SameSite=Lax` so it survives the top-level OAuth redirect back to the app.
@@ -133,12 +143,14 @@ export const embedAuthFlowCookieOptions = {
   httpOnly: true,
   path: '/',
   sameSite: 'lax',
-  secure: shouldUseSecureCookies(),
+  get secure() {
+    return shouldUseSecureCookies();
+  },
   maxAge: embedAuthFlowCookieMaxAge,
 } as const;
 
 export const getEmbedAuthFlowCookie = async (c: Context): Promise<EmbedAuthFlowCookiePayload | null> => {
-  const rawValue = await getSignedCookie(c, getAuthSecret(), embedAuthFlowCookieName);
+  const rawValue = await getSignedCookie(c, getAuthSecret(), embedAuthFlowCookieName());
 
   if (!rawValue) {
     return null;
@@ -176,7 +188,7 @@ export const setEmbedAuthFlowCookie = async (c: Context, nonce: string, state: s
 
   await setSignedCookie(
     c,
-    embedAuthFlowCookieName,
+    embedAuthFlowCookieName(),
     JSON.stringify(payload),
     getAuthSecret(),
     embedAuthFlowCookieOptions,
@@ -188,14 +200,14 @@ export const setEmbedAuthFlowCookie = async (c: Context, nonce: string, state: s
 };
 
 export const clearEmbedAuthFlowCookie = (c: Context) => {
-  deleteCookie(c, embedAuthFlowCookieName, {
+  deleteCookie(c, embedAuthFlowCookieName(), {
     ...embedAuthFlowCookieOptions,
     maxAge: undefined,
   });
 };
 
 export const getCsrfCookie = async (c: Context) => {
-  const csrfToken = await getSignedCookie(c, getAuthSecret(), csrfCookieName);
+  const csrfToken = await getSignedCookie(c, getAuthSecret(), csrfCookieName());
 
   return csrfToken || null;
 };
@@ -203,7 +215,7 @@ export const getCsrfCookie = async (c: Context) => {
 export const setCsrfCookie = async (c: Context) => {
   const csrfToken = generateSessionToken();
 
-  await setSignedCookie(c, csrfCookieName, csrfToken, getAuthSecret(), {
+  await setSignedCookie(c, csrfCookieName(), csrfToken, getAuthSecret(), {
     ...sessionCookieOptions,
 
     // Explicity set to undefined for session lived cookie.
